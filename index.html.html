@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>Eipy.importados - Controle de Estoque</title>
+
+<style>
+
+body{
+font-family:Arial;
+background:#f4f4f4;
+padding:20px;
+}
+
+h1{
+margin-bottom:20px;
+}
+
+.card{
+background:white;
+padding:15px;
+border-radius:8px;
+margin-bottom:20px;
+}
+
+input,select{
+padding:6px;
+margin:5px;
+}
+
+button{
+padding:6px 12px;
+cursor:pointer;
+margin:3px;
+}
+
+table{
+width:100%;
+border-collapse:collapse;
+}
+
+th,td{
+border-bottom:1px solid #ddd;
+padding:8px;
+text-align:left;
+}
+
+.tabs button{
+background:#ddd;
+border:none;
+padding:10px;
+margin-right:5px;
+}
+
+.tabs button:hover{
+background:#bbb;
+}
+
+.alerta{
+color:red;
+font-weight:bold;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>Eipy.importados - Sistema de Estoque</h1>
+
+
+<div class="tabs">
+
+<button onclick="filtrarCategoria('todos')">Todos</button>
+<button onclick="filtrarCategoria('Perfume')">Perfumes</button>
+<button onclick="filtrarCategoria('Cosmetico')">Cosméticos</button>
+<button onclick="filtrarCategoria('Medicamento')">Medicamentos/Vitaminas</button>
+
+</div>
+
+
+<div class="card">
+
+<h3>Cadastrar Produto</h3>
+
+<input id="nome" placeholder="Nome produto">
+
+<select id="categoria">
+
+<option value="Perfume">Perfume</option>
+<option value="Cosmetico">Cosmético</option>
+<option value="Medicamento">Medicamentos/Vitaminas</option>
+
+</select>
+
+<input id="compra" type="number" placeholder="Valor compra">
+<input id="revenda" type="number" placeholder="Valor revenda">
+<input id="entradaInicial" type="number" placeholder="Entrada inicial">
+
+<button onclick="addProduto()">Salvar Produto</button>
+
+</div>
+
+
+
+<div class="card">
+
+<h3>Registrar Entrada</h3>
+
+<input id="idEntrada" placeholder="ID produto">
+<input id="qtdEntrada" type="number" placeholder="Quantidade">
+
+<button onclick="entradaProduto()">Registrar Entrada</button>
+
+</div>
+
+
+
+<div class="card">
+
+<h3>Registrar Venda</h3>
+
+<input id="idSaida" placeholder="ID produto">
+<input id="qtdSaida" type="number" placeholder="Quantidade">
+
+<button onclick="saidaProduto()">Registrar Venda</button>
+
+</div>
+
+
+
+<div class="card">
+
+<h3>Buscar Produto</h3>
+
+<input id="buscar" placeholder="Nome produto" onkeyup="buscarProduto()">
+
+</div>
+
+
+
+<div class="card">
+
+<h3>Produtos</h3>
+
+<table>
+
+<thead>
+
+<tr>
+
+<th>ID</th>
+<th>Produto</th>
+<th>Categoria</th>
+<th>Entradas</th>
+<th>Saídas</th>
+<th>Estoque</th>
+<th>Compra</th>
+<th>Revenda</th>
+<th>Lucro Unidade</th>
+<th>Lucro Produto</th>
+<th>Status</th>
+<th>Ações</th>
+
+</tr>
+
+</thead>
+
+<tbody id="lista"></tbody>
+
+</table>
+
+</div>
+
+
+
+<script>
+
+let estoque = JSON.parse(localStorage.getItem("estoque")) || []
+let categoriaAtual = "todos"
+
+function salvar(){
+localStorage.setItem("estoque",JSON.stringify(estoque))
+}
+
+function render(){
+
+let lista = document.getElementById("lista")
+
+lista.innerHTML = ""
+
+estoque.forEach((p,i)=>{
+
+if(categoriaAtual!="todos" && p.categoria!=categoriaAtual) return
+
+let entrada = p.entrada || 0
+let saida = p.saida || 0
+
+let estoqueAtual = entrada - saida
+
+let lucroUnidade = p.revenda - p.compra
+
+let alerta = estoqueAtual < 5 ? "<span class='alerta'>Estoque baixo</span>" : ""
+
+lista.innerHTML += `
+
+<tr>
+
+<td>${i}</td>
+<td>${p.nome}</td>
+<td>${p.categoria}</td>
+<td>${entrada}</td>
+<td>${saida}</td>
+<td>${estoqueAtual}</td>
+<td>${p.compra}</td>
+<td>${p.revenda}</td>
+<td>${lucroUnidade}</td>
+<td>${p.lucroTotal || 0}</td>
+<td>${alerta}</td>
+
+<td>
+
+<button onclick="editarProduto(${i})">Editar</button>
+<button onclick="excluirProduto(${i})">Excluir</button>
+
+</td>
+
+</tr>
+
+`
+
+})
+
+}
+
+
+function addProduto(){
+
+let produto = {
+
+nome:document.getElementById("nome").value,
+categoria:document.getElementById("categoria").value,
+compra:parseFloat(document.getElementById("compra").value),
+revenda:parseFloat(document.getElementById("revenda").value),
+entrada:parseInt(document.getElementById("entradaInicial").value),
+saida:0,
+lucroTotal:0
+
+}
+
+estoque.push(produto)
+
+salvar()
+
+render()
+
+}
+
+
+
+function entradaProduto(){
+
+let id = parseInt(document.getElementById("idEntrada").value)
+
+let qtd = parseInt(document.getElementById("qtdEntrada").value)
+
+if(isNaN(id) || isNaN(qtd) || qtd<=0){
+
+alert("Valores inválidos")
+
+return
+
+}
+
+estoque[id].entrada += qtd
+
+salvar()
+
+render()
+
+}
+
+
+
+function saidaProduto(){
+
+let id = parseInt(document.getElementById("idSaida").value)
+
+let qtd = parseInt(document.getElementById("qtdSaida").value)
+
+if(isNaN(id) || isNaN(qtd) || qtd<=0){
+
+alert("Valores inválidos")
+
+return
+
+}
+
+let produto = estoque[id]
+
+let estoqueAtual = produto.entrada - produto.saida
+
+if(qtd > estoqueAtual){
+
+alert("Estoque insuficiente")
+
+return
+
+}
+
+produto.saida += qtd
+
+let lucroUnidade = produto.revenda - produto.compra
+
+produto.lucroTotal += lucroUnidade * qtd
+
+salvar()
+
+render()
+
+}
+
+
+
+function editarProduto(id){
+
+let p = estoque[id]
+
+p.nome = prompt("Nome:",p.nome)
+
+p.categoria = prompt("Categoria:",p.categoria)
+
+p.entrada = parseInt(prompt("Entradas:",p.entrada))
+
+p.saida = parseInt(prompt("Saídas:",p.saida))
+
+p.compra = parseFloat(prompt("Compra:",p.compra))
+
+p.revenda = parseFloat(prompt("Revenda:",p.revenda))
+
+let lucroUnidade = p.revenda - p.compra
+
+p.lucroTotal = lucroUnidade * p.saida
+
+salvar()
+
+render()
+
+}
+
+
+
+function excluirProduto(id){
+
+if(confirm("Excluir produto?")){
+
+estoque.splice(id,1)
+
+salvar()
+
+render()
+
+}
+
+}
+
+
+
+function buscarProduto(){
+
+let termo = document.getElementById("buscar").value.toLowerCase()
+
+let lista = document.getElementById("lista")
+
+lista.innerHTML = ""
+
+estoque.forEach((p,i)=>{
+
+if(!p.nome.toLowerCase().includes(termo)) return
+
+let estoqueAtual = p.entrada - p.saida
+
+let lucroUnidade = p.revenda - p.compra
+
+lista.innerHTML += `
+
+<tr>
+
+<td>${i}</td>
+<td>${p.nome}</td>
+<td>${p.categoria}</td>
+<td>${p.entrada}</td>
+<td>${p.saida}</td>
+<td>${estoqueAtual}</td>
+<td>${p.compra}</td>
+<td>${p.revenda}</td>
+<td>${lucroUnidade}</td>
+<td>${p.lucroTotal}</td>
+<td></td>
+
+<td>
+
+<button onclick="editarProduto(${i})">Editar</button>
+<button onclick="excluirProduto(${i})">Excluir</button>
+
+</td>
+
+</tr>
+
+`
+
+})
+
+}
+
+
+
+function filtrarCategoria(cat){
+
+categoriaAtual = cat
+
+render()
+
+}
+
+
+
+render()
+
+</script>
+
+</body>
+</html>
